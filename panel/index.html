@@ -557,7 +557,6 @@
   .extra-toggle {
     width: 100%;
     border: none;
-    border-top: 1px dashed var(--orca-border, #e4e4e7);
     background: transparent;
     color: var(--orca-muted-foreground, #71717a);
     font-family: inherit;
@@ -674,9 +673,14 @@
     flex-shrink: 0;
   }
   .retry-btn:hover { background: var(--orca-accent, #e4e4e7); }
-  #relay-add { align-self: flex-start; }
+  .app:has(#page-quota.active) { height: 100dvh; }
+  .body:has(#page-quota.active), #page-quota { flex: 1; min-height: 0; }
+  .quota-scroll { flex: 1; overflow: auto; scrollbar-width: thin; }
+  .relay-footer { display: flex; align-items: center; gap: 8px; }
+  .relay-feedback { margin-inline-end: auto; overflow-wrap: anywhere; }
+  #relay-add { border: 1px solid var(--orca-border, #e5e5e8); }
   .relay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  .relay-actions button:disabled, #relay-add:disabled { opacity: 0.5; cursor: default; }
+  .relay-actions button:disabled { opacity: 0.5; cursor: default; }
   .relay-form fieldset {
     min-inline-size: 0;
     margin: 0;
@@ -699,15 +703,21 @@
     font-size: 11px;
     color: var(--orca-muted-foreground, #71717a);
   }
-  .relay-feedback:empty, #relay-cards:empty { display: none; }
-  .relay-results { margin: 8px 0 12px; overflow-wrap: anywhere; }
-  .relay-section + .relay-section, .relay-entry + .relay-entry {
-    border-top: 1px solid var(--orca-border, #e5e5e8);
-    margin-top: 6px;
-    padding-top: 6px;
+  #relay-cards:empty { display: none; }
+  .relay-card { overflow-wrap: anywhere; }
+  .relay-card .relay-actions { justify-content: flex-end; margin-top: 8px; }
+  .relay-card .q-top:not(.relay-entry-head) > :last-child:not(:only-child) { max-width: 75%; text-align: end; }
+  .relay-entry-head { flex-wrap: wrap; row-gap: 2px; }
+  .relay-entry-head > .relay-detail { margin-inline-start: auto; text-align: end; }
+  .relay-card .q-foot { flex-wrap: wrap; column-gap: 8px; text-align: end; }
+  .relay-section > .q-label { margin-bottom: 6px; }
+  .extra-toggle, .relay-section + .relay-section, .relay-entry + .relay-entry {
+    border-top: 1px dashed var(--orca-border, #e4e4e7);
   }
-  .relay-entry { margin-top: 4px; }
-  .relay-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .relay-section + .relay-section, .relay-entry + .relay-entry {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
 </style>
 </head>
 <body>
@@ -726,7 +736,7 @@
     <div class="controls">
       <div class="seg" role="tablist">
         <button class="seg-btn active" data-tab="usage" type="button" data-en="Usage">用量</button>
-        <button class="seg-btn" data-tab="quota" type="button" data-en="Quotas">额度</button>
+        <button class="seg-btn" id="quota-tab" data-tab="quota" type="button" data-en="Quotas">额度</button>
         <button class="seg-btn" data-tab="cost" type="button" data-en="Cost">成本</button>
       </div>
       <div class="range-group" id="range-group">
@@ -747,23 +757,31 @@
 
     <!-- PAGE 2: 额度 -->
     <div class="page" id="page-quota">
-      <button class="retry-btn" id="relay-add" type="button" aria-controls="relay-form" aria-expanded="false" data-en="Add relay">添加中转站</button>
-      <form class="card relay-form" id="relay-form" autocomplete="off" hidden>
-        <fieldset id="relay-fields">
-          <label for="relay-preset" data-en="Relay">中转站</label>
-          <select id="relay-preset" required></select>
-          <label for="relay-credential" id="relay-credential-label"></label>
-          <input id="relay-credential" type="password" maxlength="4096" required autocomplete="off" spellcheck="false">
-          <div class="relay-actions">
-            <button class="retry-btn" type="submit" data-en="Save">保存</button>
-            <button class="retry-btn" id="relay-cancel" type="button" data-en="Cancel">取消</button>
-          </div>
-        </fieldset>
-      </form>
-      <div class="relay-feedback" id="relay-feedback" role="status"></div>
-      <div class="q-stack" id="relay-cards"></div>
-      <div class="q-stack" id="orca-quotas">
-        <div class="empty-box" data-en="Loading quotas…">正在同步 Orca 剩余额度…</div>
+      <div class="q-stack quota-scroll" role="region" aria-labelledby="quota-tab" tabindex="0">
+        <form class="card relay-form" id="relay-form" autocomplete="off" hidden>
+          <fieldset id="relay-fields">
+            <label for="relay-preset" data-en="Relay">中转站</label>
+            <select id="relay-preset" required></select>
+            <label for="relay-credential" id="relay-credential-label"></label>
+            <input id="relay-credential" type="password" maxlength="4096" required autocomplete="off" spellcheck="false">
+            <div class="relay-actions">
+              <button class="retry-btn" type="submit" data-en="Save">保存</button>
+              <button class="retry-btn" id="relay-cancel" type="button" data-en="Cancel">取消</button>
+            </div>
+          </fieldset>
+        </form>
+        <div class="q-stack" id="relay-cards"></div>
+        <div class="q-stack" id="orca-quotas">
+          <div class="empty-box" data-en="Loading quotas…">正在同步 Orca 剩余额度…</div>
+        </div>
+      </div>
+      <div class="relay-footer">
+        <div class="relay-feedback" id="relay-feedback" role="status"></div>
+        <button class="icon-btn" id="relay-add" type="button" title="添加中转站" aria-label="添加中转站" aria-controls="relay-form" aria-expanded="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -1083,21 +1101,26 @@
     });
   }
 
+  function renderQuotaBar(remaining, used, low) {
+    return `
+      <div class="q-bar" aria-hidden="true">
+        <div class="q-rem${low ? ' low' : ''}" style="width:${remaining}%"></div>
+        <div class="q-used${used > 0 && remaining > 0 ? ' sep' : ''}" style="width:${used}%"></div>
+      </div>
+    `;
+  }
+
   function renderBucketBar(b) {
-    const lowCls = b.remainingPercent <= 15 ? 'low' : '';
-    const sepCls = b.usedPercent > 0 && b.remainingPercent > 0 ? 'sep' : '';
+    const low = b.remainingPercent <= 15;
     const countdown = fmtResetCountdown(b);
     const exactTip = b.resetsAt ? t('具体时间：', 'Resets at ') + fmtExactTime(b.resetsAt) : '';
     return `
       <div class="q-item">
         <div class="q-top">
           <span class="q-label">${esc(bucketLabel(b))}</span>
-          <span class="q-pct ${lowCls}">${zh ? `剩余 ${b.remainingPercent}%` : `${b.remainingPercent}% left`}</span>
+          <span class="q-pct${low ? ' low' : ''}">${zh ? `剩余 ${b.remainingPercent}%` : `${b.remainingPercent}% left`}</span>
         </div>
-        <div class="q-bar">
-          <div class="q-rem ${lowCls}" style="width:${b.remainingPercent}%"></div>
-          <div class="q-used ${sepCls}" style="width:${b.usedPercent}%"></div>
-        </div>
+        ${renderQuotaBar(b.remainingPercent, b.usedPercent, low)}
         <div class="q-foot">
           <span title="${esc(exactTip)}">${esc(countdown)}</span>
         </div>
@@ -1184,6 +1207,8 @@
   const relaySites = new Map();
   const relayWorking = new Map();
   let relayLoad = null;
+  relayAdd.title = t('添加中转站', 'Add relay');
+  relayAdd.setAttribute('aria-label', relayAdd.title);
 
   const relayMessages = {
     auth: t('凭证无效或已过期，请更新凭证。', 'The credential is invalid or expired. Update it and try again.'),
@@ -1196,62 +1221,101 @@
     protection: t('Orca 的系统加密不可用，凭证未保存。', 'Orca’s system encryption is unavailable. The credential was not saved.'),
     credential: t('请粘贴不含空格的凭证。', 'Paste the credential without spaces.'),
     preset: t('请选择可用的中转站。', 'Choose an available relay.'),
-    refresh: t('无法刷新中转额度，请重试。', 'Could not refresh relay quotas. Try again.')
+    refresh: t('无法刷新中转额度，请重试。', 'Could not refresh relay quotas. Try again.'),
+    list: t('无法读取中转站配置，请刷新重试。', 'Could not load relay settings. Refresh to try again.')
   };
   const relayLabel = (value) => typeof value === 'string' ? value : t(value.zh, value.en);
+  const relayFormats = {
+    USD: new Intl.NumberFormat(t('zh-CN', 'en-US'), {
+      style: 'currency', currency: 'USD', currencyDisplay: zh ? 'narrowSymbol' : 'symbol'
+    }),
+    credits: new Intl.NumberFormat(t('zh-CN', 'en-US'), { maximumFractionDigits: 2 })
+  };
+  const formatRelayAmount = (value, unit) => relayFormats[unit].format(value) +
+    (unit === 'credits' ? t(' 积分', ' credits') : '');
 
-  function renderRelayEntry(entry) {
-    const header = [
-      entry.label ? `<span class="q-label">${esc(relayLabel(entry.label))}</span>` : '',
-      entry.status ? `<span class="relay-detail">${esc(relayLabel(entry.status))}</span>` : ''
-    ].join('');
-    const amounts = entry.amounts.map(({ label, remaining, total, unit }) => {
-      const credits = unit === 'credits';
-      const format = new Intl.NumberFormat(t('zh-CN', 'en-US'), {
-        maximumFractionDigits: 8,
-        ...(credits ? {} : { style: 'currency', currency: unit })
-      });
-      const suffix = credits ? t(' 积分', ' credits') : '';
-      const value = remaining === null
-        ? t('余量未知', 'Remaining amount unavailable')
-        : format.format(remaining) + suffix;
-      const limit = total == null ? '' : t(' · 总额 ', ' · Total ') + format.format(total) + suffix;
-      return `<div class="relay-detail">${label ? esc(relayLabel(label)) + ' · ' : ''}<span class="${remaining === null ? '' : 'q-pct'}">${esc(value)}</span>${esc(limit)}</div>`;
+  function renderRelayEntry(entry, sectionLabel) {
+    const expiry = fmtExactTime(entry.expiresAt);
+    const metadata = [
+      expiry ? t('到期时间 ', 'Expires ') + expiry : '',
+      entry.status ? relayLabel(entry.status) : ''
+    ].filter(Boolean).join(' · ');
+    const header = entry.label || metadata ? `
+      <div class="q-top relay-entry-head">
+        ${entry.label ? `<span class="q-label">${esc(relayLabel(entry.label))}</span>` : ''}
+        ${metadata ? `<span class="relay-detail">${esc(metadata)}</span>` : ''}
+      </div>` : '';
+    const amounts = entry.amounts.map(({ label, remaining, total, used, unit, startsAt, resetsAt }) => {
+      const heading = label ? relayLabel(label) : entry.label ? t('剩余', 'Remaining') : sectionLabel;
+      const percent = remaining !== null && total > 0
+        ? Math.min(100, Math.max(0, remaining / total * 100)) : null;
+      const low = remaining < 0 || (percent !== null && percent <= 15);
+      const value = remaining === null ? t('余量未知', 'Remaining unavailable') : formatRelayAmount(remaining, unit);
+      const limit = total == null ? '' : ' / ' + formatRelayAmount(total, unit);
+      const valueClass = remaining === null ? 'relay-detail' : low ? 'q-pct low' : 'q-pct';
+      const start = fmtExactTime(startsAt);
+      const reset = fmtExactTime(resetsAt ?? entry.resetsAt);
+      const schedule = start && reset ? t('周期 ', 'Period ') + `${start} – ${reset}`
+        : reset ? t('重置时间 ', 'Resets ') + reset : start ? t('周期开始 ', 'Window starts ') + start : '';
+      const usedText = used == null ? '' : t('已用（推算） ', 'Used (derived) ') + formatRelayAmount(used, unit);
+      const detail = [usedText, schedule].filter(Boolean).map(text => `<span>${esc(text)}</span>`).join('');
+      return `<div class="q-item">
+        <div class="q-top">
+          <span class="q-label">${esc(heading)}</span>
+          <span class="${valueClass}">${esc(value + limit)}</span>
+        </div>
+        ${percent === null ? '' : renderQuotaBar(percent, 100 - percent, low)}
+        ${detail ? `<div class="q-foot">${detail}</div>` : ''}
+      </div>`;
     }).join('');
-    const reset = entry.resetsAt ? t('重置时间 ', 'Resets ') + fmtExactTime(entry.resetsAt) : '';
-    return `<div class="relay-entry">${header ? '<div class="relay-entry-head">' + header + '</div>' : ''}${amounts}${reset ? '<div class="relay-detail">' + esc(reset) + '</div>' : ''}</div>`;
+    return `<div class="relay-entry q-item">
+      ${header}
+      ${amounts}
+    </div>`;
   }
 
   function renderRelays() {
-    relayAdd.hidden = relaySites.size > 0 && Array.from(relaySites.values()).every(site => site.configured);
-    relayAdd.disabled = !relayForm.hidden;
+    const { relay: focusedSite, relayAction: focusedAction } = document.activeElement?.dataset || {};
     relayCards.innerHTML = Array.from(relaySites.values()).filter(site => site.configured || site.issue).map(site => {
       const working = relayWorking.get(site.id);
       const saving = !relayForm.hidden && relayFields.disabled && relayPreset.value === site.id;
-      const checked = site.checkedAt ? t('更新于 ', 'Updated ') + fmtClock(site.checkedAt) : '';
+      const countLabel = site.sections.find(section => section.countLabel)?.countLabel;
       const sections = site.sections.map(section => {
+        const name = relayLabel(section.label);
+        const labelInEntry = section.entries?.length === 1 && !section.entries[0].label;
         const content = section.entries === null ? `<div class="relay-detail">${t('接口未返回可读取的列表。', 'The endpoint did not return a readable list.')}</div>`
-          : section.entries.length ? section.entries.map(renderRelayEntry).join('')
+          : section.entries.length ? section.entries.map(entry => renderRelayEntry(entry, name)).join('')
           : `<div class="relay-detail">${esc(section.emptyLabel ? relayLabel(section.emptyLabel) : t('暂无额度数据', 'No quota data'))}</div>`;
-        return `<div class="relay-section"><div class="q-label">${esc(relayLabel(section.label))}</div>${content}</div>`;
+        return `<div class="relay-section">${labelInEntry ? '' : `<div class="q-label">${esc(name)}</div>`}${content}</div>`;
       }).join('');
       const feedback = working === 'refresh' ? t('正在查询额度…', 'Checking quotas…')
         : site.issue ? relayMessages[site.issue] : '';
-      const action = (kind, title) => `<button class="retry-btn" type="button" data-relay="${esc(site.id)}" data-relay-action="${kind}" ${working || saving ? 'disabled' : ''}>${title}</button>`;
-      return `<div class="card">
+      const action = (kind, title, path) => {
+        const name = esc(`${title} · ${site.name}`);
+        return `<button class="icon-btn" type="button" title="${name}" aria-label="${name}"
+          data-relay="${esc(site.id)}" data-relay-action="${kind}" ${working || saving ? 'disabled' : ''}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="${path}"/>
+          </svg>
+        </button>`;
+      };
+      return `<div class="card relay-card">
         <div class="card-head">
           <span class="card-title">${esc(site.name)}</span>
-          ${checked ? `<span class="pill">${esc(checked)}</span>` : ''}
+          ${countLabel ? `<span class="pill">${esc(relayLabel(countLabel))}</span>` : ''}
         </div>
-        <div class="relay-results">${sections}
-          ${feedback ? `<div class="relay-detail" role="status">${esc(feedback)}</div>` : ''}
-        </div>
-        <div class="relay-actions">
-          ${action('refresh', t('刷新', 'Refresh'))}
-          ${site.configured ? action('edit', t('更新凭证', 'Update credential')) + action('remove', t('移除', 'Remove')) : ''}
-        </div>
+        ${sections}
+        ${feedback ? `<div class="relay-detail" role="status">${esc(feedback)}</div>` : ''}
+        ${site.configured ? `<div class="relay-actions">
+          ${action('edit', t('更新凭证', 'Update credential'), 'M21 3v6h-6m6 3a9 9 0 1 1-2.64-6.36')}
+          ${action('remove', t('移除中转站', 'Remove relay'), 'M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6m4-6v6')}
+        </div>` : ''}
       </div>`;
     }).join('');
+    if (focusedAction) {
+      const target = relayCards.querySelector(`[data-relay="${CSS.escape(focusedSite)}"][data-relay-action="${CSS.escape(focusedAction)}"]:not(:disabled)`);
+      (target || relayAdd).focus({ preventScroll: true });
+    }
   }
 
   async function refreshRelay(id) {
@@ -1277,15 +1341,20 @@
         const cards = await orca.plugin.request('relay.list', {});
         for (const card of cards) relaySites.set(card.id, card);
       } catch {
-        relayFeedback.textContent = t('无法读取中转站配置，请刷新重试。', 'Could not load relay settings. Refresh to try again.');
+        relayFeedback.textContent = relayMessages.list;
         return;
       }
-      relayFeedback.textContent = '';
+      if (relayFeedback.textContent === relayMessages.list) relayFeedback.textContent = '';
       renderRelays();
-      await Promise.all(Array.from(relaySites.values())
-        .filter(site => site.configured || site.issue === 'storage').map(site => refreshRelay(site.id)));
     })().finally(() => { relayLoad = null; });
     return relayLoad;
+  }
+
+  async function refreshRelays(force = false) {
+    if (relaySites.size && !force) return;
+    await loadRelays(force);
+    await Promise.all(Array.from(relaySites.values())
+      .filter(site => site.configured || site.issue === 'storage').map(site => refreshRelay(site.id)));
   }
 
   function syncRelayCredentialLabel() {
@@ -1294,38 +1363,45 @@
   }
 
   function openRelayForm(id) {
-    if (!relayForm.hidden) return;
+    if (!relaySites.size) return;
     const choices = Array.from(relaySites.values()).filter(site => id ? site.id === id : !site.configured);
-    if (!choices.length) return;
+    if (!choices.length) {
+      if (!id) relayFeedback.textContent = t('两家中转站都已配置。', 'Both relays are already configured.');
+      return;
+    }
+    if (!relayForm.hidden) {
+      if (!relayFields.disabled) {
+        relayFeedback.textContent = t('请先保存或取消当前凭证表单。', 'Save or cancel the current credential form first.');
+        relayCredential.focus();
+      }
+      return;
+    }
     relayPreset.replaceChildren(...choices.map(site => new Option(site.name, site.id)));
     relayPreset.disabled = Boolean(id);
     syncRelayCredentialLabel();
     relayForm.hidden = false;
     relayAdd.setAttribute('aria-expanded', 'true');
     relayFeedback.textContent = '';
-    renderRelays();
     (choices.length > 1 ? relayPreset : relayCredential).focus();
   }
 
   function closeRelayForm() {
+    const restoreFocus = relayForm.contains(document.activeElement) || document.activeElement === document.body;
     relayCredential.value = '';
     relayForm.hidden = true;
     relayAdd.setAttribute('aria-expanded', 'false');
-    renderRelays();
+    if (restoreFocus && state.tab === 'quota') relayAdd.focus({ preventScroll: true });
   }
 
   relayAdd.addEventListener('click', async () => {
     if (!relaySites.size) await loadRelays();
-    openRelayForm();
+    if (state.tab === 'quota') openRelayForm();
   });
   relayPreset.addEventListener('change', () => {
     relayCredential.value = '';
     syncRelayCredentialLabel();
   });
-  document.getElementById('relay-cancel').addEventListener('click', () => {
-    closeRelayForm();
-    if (!relayAdd.hidden) relayAdd.focus();
-  });
+  document.getElementById('relay-cancel').addEventListener('click', closeRelayForm);
   relayForm.addEventListener('submit', async event => {
     event.preventDefault();
     const id = relayPreset.value;
@@ -1357,7 +1433,6 @@
     if (!button) return;
     const { relay: id, relayAction: action } = button.dataset;
     if (action === 'edit') return openRelayForm(id);
-    if (action === 'refresh') return refreshRelay(id);
     if (relayWorking.has(id)) return;
     relayWorking.set(id, 'remove');
     renderRelays();
@@ -1599,7 +1674,7 @@
       state.tab = btn.dataset.tab;
       savePrefs();
       syncChrome();
-      if (state.tab === 'quota') void loadRelays();
+      if (state.tab === 'quota') void refreshRelays();
     });
   });
 
@@ -1611,9 +1686,9 @@
     });
   });
 
-  document.getElementById('refresh-btn').addEventListener('click', () => {
+  refreshButton.addEventListener('click', () => {
     void loadDashboard(true);
-    void loadRelays(true);
+    void refreshRelays(true);
   });
 
   // Live worker pushes & theme updates
@@ -1645,7 +1720,7 @@
       }
     } catch {}
     syncChrome();
-    if (state.tab === 'quota') void loadRelays();
+    if (state.tab === 'quota') void refreshRelays();
     await loadDashboard(false);
     setInterval(() => {
       if (state.tab === 'quota' && state.data) renderQuota();

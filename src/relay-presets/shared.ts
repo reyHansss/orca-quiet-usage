@@ -5,6 +5,9 @@ export interface RelayAmount {
   label?: RelayLabel
   remaining: number | null
   total?: number | null
+  used?: number | null
+  startsAt?: number | null
+  resetsAt?: number | null
   unit: 'USD' | 'credits'
 }
 
@@ -13,11 +16,13 @@ export interface RelayEntry {
   status?: RelayLabel | string
   amounts: RelayAmount[]
   resetsAt?: number | null
+  expiresAt?: number | null
 }
 
 export interface RelaySection {
   label: RelayLabel
   emptyLabel?: RelayLabel
+  countLabel?: RelayLabel
   entries: RelayEntry[] | null
 }
 

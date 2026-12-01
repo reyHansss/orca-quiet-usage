@@ -45,18 +45,29 @@ function parse(payload: unknown, credential: string): RelaySection[] {
       : window?.status === 'disabled' ? label('已停用', 'Disabled')
       : label('状态未知', 'Status unavailable')
     const reset = utc(window?.resets_at)
+    const remaining = current || oldLedger ? amount(window?.remaining_usd) : null
+    const total = amount(window?.total_usd)
     return {
       label: seatLabel,
       status,
       amounts: [{
-        remaining: current || oldLedger ? amount(window?.remaining_usd) : null,
-        total: amount(window?.total_usd),
+        label: label('7 天额度', '7-day quota'),
+        remaining,
+        total,
+        used: remaining !== null && total !== null && total > 0 && remaining <= total
+          ? amount(total - remaining) : null,
         unit
       }],
       resetsAt: reset?.time ?? null
     }
   })
-  return [{ label: label('7 天席位余额', '7-day seat balances'), emptyLabel: label('暂无有效席位', 'No active seats'), entries }]
+  const count = entries.length
+  return [{
+    label: label('7 天席位余额', '7-day seat balances'),
+    emptyLabel: label('暂无有效席位', 'No active seats'),
+    countLabel: label(`${count} 个席位`, `${count} seat${count === 1 ? '' : 's'}`),
+    entries
+  }]
 }
 
 export const cheese: RelayPreset = {
