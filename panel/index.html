@@ -704,6 +704,7 @@
     color: var(--orca-muted-foreground, #71717a);
   }
   #relay-cards:empty { display: none; }
+  .quota-scroll:has(.relay-card.configured) #orca-quotas:has(.quota-no-accounts) { display: none; }
   .relay-card { overflow-wrap: anywhere; }
   .relay-card .relay-actions { justify-content: flex-end; margin-top: 8px; }
   .relay-card .q-top:not(.relay-entry-head) > :last-child:not(:only-child) { max-width: 75%; text-align: end; }
@@ -1299,7 +1300,7 @@
           </svg>
         </button>`;
       };
-      return `<div class="card relay-card">
+      return `<div class="card relay-card${site.configured ? ' configured' : ''}">
         <div class="card-head">
           <span class="card-title">${esc(site.name)}</span>
           ${countLabel ? `<span class="pill">${esc(relayLabel(countLabel))}</span>` : ''}
@@ -1307,7 +1308,7 @@
         ${sections}
         ${feedback ? `<div class="relay-detail" role="status">${esc(feedback)}</div>` : ''}
         ${site.configured ? `<div class="relay-actions">
-          ${action('edit', t('更新凭证', 'Update credential'), 'M21 3v6h-6m6 3a9 9 0 1 1-2.64-6.36')}
+          ${action('edit', t('更新凭证', 'Update credential'), 'M11 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM11 12h10m-3 0v3m-3-3v2')}
           ${action('remove', t('移除中转站', 'Remove relay'), 'M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6m4-6v6')}
         </div>` : ''}
       </div>`;
@@ -1408,7 +1409,8 @@
     const credential = relayCredential.value;
     relayCredential.value = '';
     relayFields.disabled = true;
-    relayFeedback.textContent = t('正在保存凭证…', 'Saving credential…');
+    const saving = t('正在保存凭证…', 'Saving credential…');
+    relayFeedback.textContent = saving;
     renderRelays();
     try {
       const result = await orca.plugin.request('relay.save', { id, credential });
@@ -1418,9 +1420,8 @@
       }
       relaySites.set(id, result.card);
       closeRelayForm();
-      relayFeedback.textContent = t('凭证已保存，正在查询额度。', 'Credential saved. Checking quotas.');
+      if (relayFeedback.textContent === saving) relayFeedback.textContent = '';
       await refreshRelay(id);
-      relayFeedback.textContent = t('凭证已保存。', 'Credential saved.');
     } catch {
       relayFeedback.textContent = t('无法保存凭证，请重试。', 'Could not save the credential. Try again.');
     } finally {
@@ -1462,7 +1463,7 @@
 
     if (q.groups.length === 0) {
       el.innerHTML = `
-        <div class="card">
+        <div class="card${q.error ? '' : ' quota-no-accounts'}">
           <div class="empty-box">${q.error ? t('暂时无法同步 Orca 额度', 'Could not sync Orca quotas') : t('暂未检测到已绑定且支持额度查询的账号', 'No connected accounts with quota data')}</div>
         </div>
       `;
