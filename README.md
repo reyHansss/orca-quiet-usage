@@ -3,7 +3,7 @@
 Quiet Usage puts tokens, remaining quota and estimated API cost in a calm, Orca-native sidebar that detects connected Orca accounts and local Pi usage, with segmented bars for comparing quotas across accounts at a glance.
 
 - **Usage** shows today, the last 7 days or the last 30 days. Hover over any of the 70 daily heatmap cells for a compact floating token count, or expand a tool to see usage by project.
-- **Quotas** shows accounts and limits available from Orca in one view. Multi-account providers group all accounts into column-aligned segmented bars with soft account headers and per-account reset countdowns; hover any block for exact reset time. Solid blue shows remaining capacity, hatching shows usage, and red marks 15% or less remaining.
+- **Quotas** shows accounts and limits available from Orca in one view. Multi-account providers group all accounts into column-aligned segmented bars with soft account headers and per-account reset countdowns. Hover any block for exact reset time. Solid blue shows remaining capacity, hatching shows usage, and red marks 15% or less remaining. Use **Add relay** to show Cheese's 7-day seat balances or Krill's account balance and all subscriptions. Each relay has controls to refresh its quotas, update its credential, or remove it.
 - **Cost** estimates the API equivalent in USD using a bundled model rate table. Some models use approximate rates. Subscription invoices are billed separately.
 - **Language and theme** follow the Orca sidebar. Chinese locales get Chinese labels, and other locales get English. Both light and dark themes are supported.
 
@@ -23,7 +23,7 @@ This asks Orca to install the plugin from its GitHub repository. Review the trus
 
 ## Data access & privacy
 
-The worker reads local session logs to extract token counts, model names, timestamps, and project identifiers. It asks Orca for connected account labels, quota windows, workspace mappings and session metadata. Processing happens locally. Quiet Usage has no analytics, network upload, or external price lookup.
+The worker reads local session logs to extract token counts, model names, timestamps, and project identifiers. It asks Orca for connected account labels, quota windows, workspace mappings and session metadata. Session and account information stays on this machine. Quiet Usage has no analytics or external price lookup.
 
 | Source | Read-only locations |
 | --- | --- |
@@ -35,6 +35,15 @@ The worker reads local session logs to extract token counts, model names, timest
 Orca data is under `%APPDATA%\orca` on Windows, `~/Library/Application Support/orca` on macOS and `$XDG_CONFIG_HOME/orca` (default `~/.config/orca`) on Linux. The local Orca CLI supplies account limits and opens the panel. Providers without readable local token records may still have quota data.
 
 The manifest requests `workspace:read`, `agent:read` and `history:read` for local usage features. The plugin uses `storage:own` to remember your tab, time range and selected account identifiers. Account labels and project names can appear in your own panel. The images above use fictional data.
+
+Optional relay queries use the credential you paste into the panel. Orca's `secrets:own` permission lets the worker store it in the plugin's encrypted secrets vault, backed by the operating system. Saving requires OS-backed encryption. Relay results are kept in memory for the panel, and local preferences contain no relay credentials.
+
+| Relay | Credential | Read-only HTTPS endpoint |
+| --- | --- | --- |
+| Cheese | Model API key | `https://app.cheesesai.com/v1/sub2api/balance` |
+| Krill | Account login token (`krill_jwt`) | `https://www.krill-code.com/api/subscription` |
+
+The worker issues a GET on the first visit to **Quotas**, after saving a credential, or when you refresh. Each request carries only that relay's credential as a bearer token. Requests time out after 10 seconds and stop at redirects. Krill's endpoint returns the account balance and subscriptions together.
 
 ## License
 

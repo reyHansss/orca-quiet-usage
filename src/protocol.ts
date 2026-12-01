@@ -1,3 +1,5 @@
+import type { RelayIssue, RelayPresetInfo, RelaySection } from './relay-presets/shared'
+
 export type RangeKey = 'today' | '7d' | '30d'
 export type TabKey = 'usage' | 'quota' | 'cost'
 
@@ -105,6 +107,15 @@ export interface UserPrefs {
   selectedAccounts: Record<string, string>
 }
 
+export interface RelayCard extends RelayPresetInfo {
+  configured: boolean
+  checkedAt: number | null
+  sections: RelaySection[]
+  issue: RelayIssue | null
+}
+
+type RelayChange = { card: RelayCard } | { error: 'preset' | 'credential' | 'protection' | 'storage' }
+
 declare module 'orca' {
   interface PluginRequests {
     'usage.getDashboard': {
@@ -119,8 +130,25 @@ declare module 'orca' {
       input: Partial<UserPrefs>
       output: UserPrefs
     }
+    'relay.list': {
+      input: Record<string, never>
+      output: RelayCard[]
+    }
+    'relay.refresh': {
+      input: { id: string }
+      output: RelayCard | null
+    }
+    'relay.save': {
+      input: { id: string; credential: string }
+      output: RelayChange
+    }
+    'relay.remove': {
+      input: { id: string }
+      output: RelayChange
+    }
   }
   interface PluginPanelEvents {
     'usage.updated': DashboardPayload
+    'relay.updated': RelayCard
   }
 }

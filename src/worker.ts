@@ -1,6 +1,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { DashboardPayload, UserPrefs } from './protocol'
 import { fetchOrcaAccountSnapshot, openPluginPanel } from './quotas'
+import { registerRelayQuotas } from './relay-quotas'
 import { aggregateRange, buildCalendarHeatmap, scanLocalUsage, type WorkspaceHint } from './scanner'
 
 const chinese = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith('zh')
@@ -19,6 +20,7 @@ function formatCompactTokens(n: number): string {
 }
 
 export default function activate(orca: OrcaWorkerApi) {
+  const refreshRelays = registerRelayQuotas(orca)
   let cachedPayload: DashboardPayload | null = null
   let cachedAt = 0
   let inflight: Promise<DashboardPayload> | null = null
@@ -198,8 +200,10 @@ export default function activate(orca: OrcaWorkerApi) {
   })
 
   orca.commands.register('quietUsage.refresh', async () => {
+    const relayRefresh = refreshRelays()
     const data = await buildDashboard(true)
     orca.panels.post('usage.updated', data)
+    await relayRefresh
     return chinese ? `已刷新（今日 ${formatCompactTokens(data.ranges.today.totalTokens)} Token）` : 'Quiet Usage refreshed'
   })
 

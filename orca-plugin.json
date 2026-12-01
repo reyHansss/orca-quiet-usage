@@ -60,6 +60,9 @@
       "kind": "storage:own"
     },
     {
+      "kind": "secrets:own"
+    },
+    {
       "kind": "workspace:read"
     },
     {

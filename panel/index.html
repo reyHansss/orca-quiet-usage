@@ -674,6 +674,40 @@
     flex-shrink: 0;
   }
   .retry-btn:hover { background: var(--orca-accent, #e4e4e7); }
+  #relay-add { align-self: flex-start; }
+  .relay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .relay-actions button:disabled, #relay-add:disabled { opacity: 0.5; cursor: default; }
+  .relay-form fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .relay-form label { font-size: 12px; }
+  .relay-form :is(input, select) {
+    width: 100%;
+    padding: 6px 8px;
+    font: inherit;
+    color: var(--orca-foreground, #141414);
+    background: var(--orca-background, #fafafa);
+    border: 1px solid var(--orca-border, #e5e5e8);
+    border-radius: 6px;
+  }
+  .relay-feedback, .relay-detail {
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #71717a);
+  }
+  .relay-feedback:empty, #relay-cards:empty { display: none; }
+  .relay-results { margin: 8px 0 12px; overflow-wrap: anywhere; }
+  .relay-section + .relay-section, .relay-entry + .relay-entry {
+    border-top: 1px solid var(--orca-border, #e5e5e8);
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .relay-entry { margin-top: 4px; }
+  .relay-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 </style>
 </head>
 <body>
@@ -713,7 +747,24 @@
 
     <!-- PAGE 2: 额度 -->
     <div class="page" id="page-quota">
-      <div class="empty-box" data-en="Loading quotas…">正在同步 Orca 剩余额度…</div>
+      <button class="retry-btn" id="relay-add" type="button" aria-controls="relay-form" aria-expanded="false" data-en="Add relay">添加中转站</button>
+      <form class="card relay-form" id="relay-form" autocomplete="off" hidden>
+        <fieldset id="relay-fields">
+          <label for="relay-preset" data-en="Relay">中转站</label>
+          <select id="relay-preset" required></select>
+          <label for="relay-credential" id="relay-credential-label"></label>
+          <input id="relay-credential" type="password" maxlength="4096" required autocomplete="off" spellcheck="false">
+          <div class="relay-actions">
+            <button class="retry-btn" type="submit" data-en="Save">保存</button>
+            <button class="retry-btn" id="relay-cancel" type="button" data-en="Cancel">取消</button>
+          </div>
+        </fieldset>
+      </form>
+      <div class="relay-feedback" id="relay-feedback" role="status"></div>
+      <div class="q-stack" id="relay-cards"></div>
+      <div class="q-stack" id="orca-quotas">
+        <div class="empty-box" data-en="Loading quotas…">正在同步 Orca 剩余额度…</div>
+      </div>
     </div>
 
     <!-- PAGE 3: 成本 -->
@@ -1123,8 +1174,213 @@
     `;
   }
 
+  const relayCards = document.getElementById('relay-cards');
+  const relayAdd = document.getElementById('relay-add');
+  const relayForm = document.getElementById('relay-form');
+  const relayFields = document.getElementById('relay-fields');
+  const relayPreset = document.getElementById('relay-preset');
+  const relayCredential = document.getElementById('relay-credential');
+  const relayFeedback = document.getElementById('relay-feedback');
+  const relaySites = new Map();
+  const relayWorking = new Map();
+  let relayLoad = null;
+
+  const relayMessages = {
+    auth: t('凭证无效或已过期，请更新凭证。', 'The credential is invalid or expired. Update it and try again.'),
+    redirect: t('接口返回了重定向，查询已停止。', 'The relay redirected the request. The query was stopped.'),
+    timeout: t('额度查询超时，可手动刷新重试。', 'The query timed out. Refresh to try again.'),
+    network: t('无法连接额度接口。', 'Could not reach the quota endpoint.'),
+    http: t('额度接口查询失败。', 'The quota endpoint reported a failure.'),
+    response: t('无法读取额度接口响应。', 'Could not read the quota response.'),
+    storage: t('无法访问 Orca 的加密凭证库。', 'Could not access Orca’s encrypted credential store.'),
+    protection: t('Orca 的系统加密不可用，凭证未保存。', 'Orca’s system encryption is unavailable. The credential was not saved.'),
+    credential: t('请粘贴不含空格的凭证。', 'Paste the credential without spaces.'),
+    preset: t('请选择可用的中转站。', 'Choose an available relay.'),
+    refresh: t('无法刷新中转额度，请重试。', 'Could not refresh relay quotas. Try again.')
+  };
+  const relayLabel = (value) => typeof value === 'string' ? value : t(value.zh, value.en);
+
+  function renderRelayEntry(entry) {
+    const header = [
+      entry.label ? `<span class="q-label">${esc(relayLabel(entry.label))}</span>` : '',
+      entry.status ? `<span class="relay-detail">${esc(relayLabel(entry.status))}</span>` : ''
+    ].join('');
+    const amounts = entry.amounts.map(({ label, remaining, total, unit }) => {
+      const credits = unit === 'credits';
+      const format = new Intl.NumberFormat(t('zh-CN', 'en-US'), {
+        maximumFractionDigits: 8,
+        ...(credits ? {} : { style: 'currency', currency: unit })
+      });
+      const suffix = credits ? t(' 积分', ' credits') : '';
+      const value = remaining === null
+        ? t('余量未知', 'Remaining amount unavailable')
+        : format.format(remaining) + suffix;
+      const limit = total == null ? '' : t(' · 总额 ', ' · Total ') + format.format(total) + suffix;
+      return `<div class="relay-detail">${label ? esc(relayLabel(label)) + ' · ' : ''}<span class="${remaining === null ? '' : 'q-pct'}">${esc(value)}</span>${esc(limit)}</div>`;
+    }).join('');
+    const reset = entry.resetsAt ? t('重置时间 ', 'Resets ') + fmtExactTime(entry.resetsAt) : '';
+    return `<div class="relay-entry">${header ? '<div class="relay-entry-head">' + header + '</div>' : ''}${amounts}${reset ? '<div class="relay-detail">' + esc(reset) + '</div>' : ''}</div>`;
+  }
+
+  function renderRelays() {
+    relayAdd.hidden = relaySites.size > 0 && Array.from(relaySites.values()).every(site => site.configured);
+    relayAdd.disabled = !relayForm.hidden;
+    relayCards.innerHTML = Array.from(relaySites.values()).filter(site => site.configured || site.issue).map(site => {
+      const working = relayWorking.get(site.id);
+      const saving = !relayForm.hidden && relayFields.disabled && relayPreset.value === site.id;
+      const checked = site.checkedAt ? t('更新于 ', 'Updated ') + fmtClock(site.checkedAt) : '';
+      const sections = site.sections.map(section => {
+        const content = section.entries === null ? `<div class="relay-detail">${t('接口未返回可读取的列表。', 'The endpoint did not return a readable list.')}</div>`
+          : section.entries.length ? section.entries.map(renderRelayEntry).join('')
+          : `<div class="relay-detail">${esc(section.emptyLabel ? relayLabel(section.emptyLabel) : t('暂无额度数据', 'No quota data'))}</div>`;
+        return `<div class="relay-section"><div class="q-label">${esc(relayLabel(section.label))}</div>${content}</div>`;
+      }).join('');
+      const feedback = working === 'refresh' ? t('正在查询额度…', 'Checking quotas…')
+        : site.issue ? relayMessages[site.issue] : '';
+      const action = (kind, title) => `<button class="retry-btn" type="button" data-relay="${esc(site.id)}" data-relay-action="${kind}" ${working || saving ? 'disabled' : ''}>${title}</button>`;
+      return `<div class="card">
+        <div class="card-head">
+          <span class="card-title">${esc(site.name)}</span>
+          ${checked ? `<span class="pill">${esc(checked)}</span>` : ''}
+        </div>
+        <div class="relay-results">${sections}
+          ${feedback ? `<div class="relay-detail" role="status">${esc(feedback)}</div>` : ''}
+        </div>
+        <div class="relay-actions">
+          ${action('refresh', t('刷新', 'Refresh'))}
+          ${site.configured ? action('edit', t('更新凭证', 'Update credential')) + action('remove', t('移除', 'Remove')) : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function refreshRelay(id) {
+    if (relayWorking.has(id)) return;
+    relayWorking.set(id, 'refresh');
+    renderRelays();
+    try {
+      const card = await orca.plugin.request('relay.refresh', { id });
+      if (!card) throw new Error('Unknown relay');
+      relaySites.set(id, card);
+    } catch {
+      relaySites.set(id, { ...relaySites.get(id), issue: 'refresh' });
+    } finally {
+      relayWorking.delete(id);
+      renderRelays();
+    }
+  }
+
+  function loadRelays(force = false) {
+    if (relayLoad || (relaySites.size && !force)) return relayLoad;
+    relayLoad = (async () => {
+      try {
+        const cards = await orca.plugin.request('relay.list', {});
+        for (const card of cards) relaySites.set(card.id, card);
+      } catch {
+        relayFeedback.textContent = t('无法读取中转站配置，请刷新重试。', 'Could not load relay settings. Refresh to try again.');
+        return;
+      }
+      relayFeedback.textContent = '';
+      renderRelays();
+      await Promise.all(Array.from(relaySites.values())
+        .filter(site => site.configured || site.issue === 'storage').map(site => refreshRelay(site.id)));
+    })().finally(() => { relayLoad = null; });
+    return relayLoad;
+  }
+
+  function syncRelayCredentialLabel() {
+    const site = relaySites.get(relayPreset.value);
+    document.getElementById('relay-credential-label').textContent = site ? relayLabel(site.credentialLabel) : '';
+  }
+
+  function openRelayForm(id) {
+    if (!relayForm.hidden) return;
+    const choices = Array.from(relaySites.values()).filter(site => id ? site.id === id : !site.configured);
+    if (!choices.length) return;
+    relayPreset.replaceChildren(...choices.map(site => new Option(site.name, site.id)));
+    relayPreset.disabled = Boolean(id);
+    syncRelayCredentialLabel();
+    relayForm.hidden = false;
+    relayAdd.setAttribute('aria-expanded', 'true');
+    relayFeedback.textContent = '';
+    renderRelays();
+    (choices.length > 1 ? relayPreset : relayCredential).focus();
+  }
+
+  function closeRelayForm() {
+    relayCredential.value = '';
+    relayForm.hidden = true;
+    relayAdd.setAttribute('aria-expanded', 'false');
+    renderRelays();
+  }
+
+  relayAdd.addEventListener('click', async () => {
+    if (!relaySites.size) await loadRelays();
+    openRelayForm();
+  });
+  relayPreset.addEventListener('change', () => {
+    relayCredential.value = '';
+    syncRelayCredentialLabel();
+  });
+  document.getElementById('relay-cancel').addEventListener('click', () => {
+    closeRelayForm();
+    if (!relayAdd.hidden) relayAdd.focus();
+  });
+  relayForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const id = relayPreset.value;
+    const credential = relayCredential.value;
+    relayCredential.value = '';
+    relayFields.disabled = true;
+    relayFeedback.textContent = t('正在保存凭证…', 'Saving credential…');
+    renderRelays();
+    try {
+      const result = await orca.plugin.request('relay.save', { id, credential });
+      if (result.error) {
+        relayFeedback.textContent = relayMessages[result.error];
+        return;
+      }
+      relaySites.set(id, result.card);
+      closeRelayForm();
+      relayFeedback.textContent = t('凭证已保存，正在查询额度。', 'Credential saved. Checking quotas.');
+      await refreshRelay(id);
+      relayFeedback.textContent = t('凭证已保存。', 'Credential saved.');
+    } catch {
+      relayFeedback.textContent = t('无法保存凭证，请重试。', 'Could not save the credential. Try again.');
+    } finally {
+      relayFields.disabled = false;
+      renderRelays();
+    }
+  });
+  relayCards.addEventListener('click', async event => {
+    const button = event.target.closest('[data-relay-action]');
+    if (!button) return;
+    const { relay: id, relayAction: action } = button.dataset;
+    if (action === 'edit') return openRelayForm(id);
+    if (action === 'refresh') return refreshRelay(id);
+    if (relayWorking.has(id)) return;
+    relayWorking.set(id, 'remove');
+    renderRelays();
+    relayFeedback.textContent = t('正在移除凭证…', 'Removing credential…');
+    try {
+      const result = await orca.plugin.request('relay.remove', { id });
+      if (result.error) {
+        relayFeedback.textContent = relayMessages[result.error];
+        return;
+      }
+      if (!relayForm.hidden && relayPreset.value === id) closeRelayForm();
+      relaySites.set(id, result.card);
+      relayFeedback.textContent = t('凭证已移除。', 'Credential removed.');
+    } catch {
+      relayFeedback.textContent = t('无法移除凭证，请重试。', 'Could not remove the credential. Try again.');
+    } finally {
+      relayWorking.delete(id);
+      renderRelays();
+    }
+  });
+
   function renderQuota() {
-    const el = document.getElementById('page-quota');
+    const el = document.getElementById('orca-quotas');
     const data = state.data;
     if (!data) return;
     const q = data.quotas;
@@ -1343,6 +1599,7 @@
       state.tab = btn.dataset.tab;
       savePrefs();
       syncChrome();
+      if (state.tab === 'quota') void loadRelays();
     });
   });
 
@@ -1356,6 +1613,7 @@
 
   document.getElementById('refresh-btn').addEventListener('click', () => {
     void loadDashboard(true);
+    void loadRelays(true);
   });
 
   // Live worker pushes & theme updates
@@ -1364,6 +1622,12 @@
       if (payload) {
         state.data = payload;
         renderAll();
+      }
+    });
+    orca.plugin.on('relay.updated', (card) => {
+      if (relaySites.has(card.id)) {
+        relaySites.set(card.id, card);
+        renderRelays();
       }
     });
     orca.on('theme', () => {
@@ -1381,6 +1645,7 @@
       }
     } catch {}
     syncChrome();
+    if (state.tab === 'quota') void loadRelays();
     await loadDashboard(false);
     setInterval(() => {
       if (state.tab === 'quota' && state.data) renderQuota();
