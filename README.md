@@ -16,7 +16,7 @@ Quiet Usage puts tokens, remaining quota and estimated API cost in a calm, Orca-
 Requires Orca 1.4.259 or newer. Run this in a terminal on the machine running Orca.
 
 ```sh
-orca plugin install Jiang-Xiaoxing/orca-quiet-usage
+orca plugin install reyHansss/orca-quiet-usage@main
 ```
 
 This asks Orca to install the plugin from its GitHub repository. Review the trusted-worker access shown by Orca and follow its approval prompt. Manage the installed plugin in **Settings → Plugins**. Click **Usage** in the status bar, or press **Ctrl+Shift+U** on Windows and Linux or **Cmd+Shift+U** on macOS.
